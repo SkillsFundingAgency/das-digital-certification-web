@@ -251,16 +251,12 @@ namespace SFA.DAS.DigitalCertificates.Web.Orchestrators
                 _logger.LogInformation("Generating certificate for CertificateNumber={CertificateNumber} using templateBlob={TemplateBlob}", model.CertificateNumber, templateBlobName);
             }
 
-            var downloadFileName = $"CertificateNumber{model.CertificateNumber}.pdf";
-            var output = await CreatePDFMemoryStream(templateBytes, values, downloadFileName);
+            var output = await CreatePDFMemoryStream(templateBytes, values);
             return output.ToArray();
         }
 
         [ExcludeFromCodeCoverage]
-        private async Task<MemoryStream> CreatePDFMemoryStream(
-            byte[] templateBytes,
-            Dictionary<string, string> values,
-            string downloadFileName)
+        private async Task<MemoryStream> CreatePDFMemoryStream(byte[] templateBytes, Dictionary<string, string> values)
         {
             await _asposeLicenseService.GetAsposeLicense();
 
@@ -298,7 +294,14 @@ namespace SFA.DAS.DigitalCertificates.Web.Orchestrators
                 permissions: Permissions.PrintDocument,
                 cryptoAlgorithm: CryptoAlgorithm.AESx128);
 
-            document.Info.Title = Path.GetFileNameWithoutExtension(downloadFileName);
+            // Remove the template's internal document title (e.g. "StandardTemplate_v9") so that browsers suggest
+            // the download filename when the certificate is printed or saved as PDF. A title must not be set here:
+            // Chrome/Edge would use it in place of the filename and Firefox would show "<title> - <filename>".
+            // The title is stored in both the document info dictionary and the XMP metadata (dc:title, which
+            // Firefox reads first), so both are removed. Neither call fails if the title is not present.
+            document.Info.Remove("Title");
+            document.Metadata.Remove("dc:title");
+
             document.Save(output);
             return output;
         }
