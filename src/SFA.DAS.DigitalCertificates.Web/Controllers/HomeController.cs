@@ -37,7 +37,6 @@ namespace SFA.DAS.DigitalCertificates.Web.Controllers
         public const string AntiforgeryRouteGet = nameof(AntiforgeryRouteGet);
         public const string SignOutRouteGet = nameof(SignOutRouteGet);
         public const string UserSignedOutRouteGet = nameof(UserSignedOutRouteGet);
-        public const string AccessibilityStatementRouteGet = nameof(AccessibilityStatementRouteGet);
         public const string StartPageRouteGet = nameof(StartPageRouteGet);
         #endregion Routes
 
@@ -132,18 +131,6 @@ namespace SFA.DAS.DigitalCertificates.Web.Controllers
         public IActionResult CookieDetails()
         {
             return View();
-        }
-
-        [AllowAnonymous]
-        [Route("accessibility-statement", Name = AccessibilityStatementRouteGet)]
-        public IActionResult AccessibilityStatement(string? returnUrl = null)
-        {
-            var model = new PageViewModel
-            {
-                BackUrl = GetSafeReturnUrl(returnUrl)
-            };
-
-            return View(model);
         }
 
         [AllowAnonymous]

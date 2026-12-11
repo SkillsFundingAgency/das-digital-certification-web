@@ -478,26 +478,6 @@ namespace SFA.DAS.DigitalCertificates.Web.UnitTests.Controllers
                 Times.Never);
         }
 
-        [Test]
-        public void AccessibilityStatement_ShouldReturnViewWithPageViewModel()
-        {
-            // Arrange
-            const string returnUrl = "/previous-page";
-
-            SetUrlIsLocal(returnUrl, true);
-
-            // Act
-            var result = _sut.AccessibilityStatement(returnUrl);
-
-            // Assert
-            var viewResult = result.Should()
-                .BeOfType<ViewResult>()
-                .Subject;
-
-            viewResult.Model.Should()
-                .BeOfType<PageViewModel>();
-        }
-
         private void SetUrlIsLocal(string returnUrl, bool isLocal)
         {
             var urlHelperMock = new Mock<IUrlHelper>();
