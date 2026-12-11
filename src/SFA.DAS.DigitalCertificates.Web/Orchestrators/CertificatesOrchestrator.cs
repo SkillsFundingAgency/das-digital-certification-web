@@ -196,14 +196,14 @@ namespace SFA.DAS.DigitalCertificates.Web.Orchestrators
             byte[]? templateBytes = null;
             var fullName = $"{model.GivenNames} {model.FamilyName}";
 
-            if(_digitalCertificatesWebConfiguration.MaxFullNameLengthOnOneLine.HasValue &&
+            if (_digitalCertificatesWebConfiguration.MaxFullNameLengthOnOneLine.HasValue &&
                     fullName.Length >= _digitalCertificatesWebConfiguration.MaxFullNameLengthOnOneLine.Value)
             {
                 fullName = $"{model.GivenNames}\n{model.FamilyName}";
             }
 
             var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
-            {                             
+            {
                 [FullName] = fullName,
                 [AwardedOn] = $"{model.DateAwarded:dd} {model.DateAwarded.ToString("MMMM", CultureInfo.InvariantCulture).ToUpperInvariant()} {model.DateAwarded:yyyy}",
                 [CertificateNumber] = model.CertificateNumber
@@ -225,7 +225,7 @@ namespace SFA.DAS.DigitalCertificates.Web.Orchestrators
             }
             else if (model.CertificateType == CertificateType.Framework)
             {
-		        templateBlobName = _digitalCertificatesWebConfiguration.FrameworkTemplateBlobName;
+                templateBlobName = _digitalCertificatesWebConfiguration.FrameworkTemplateBlobName;
                 templateBytes = await _blob.GetBlobBytesAsync(_digitalCertificatesWebConfiguration.ContainerName, templateBlobName);
                 var fwCourseName = model.CourseName ?? string.Empty;
                 var fwCourseOption = model.CourseOption;
@@ -293,6 +293,14 @@ namespace SFA.DAS.DigitalCertificates.Web.Orchestrators
                 ownerPassword: _digitalCertificatesWebConfiguration.MasterPassword,
                 permissions: Permissions.PrintDocument,
                 cryptoAlgorithm: CryptoAlgorithm.AESx128);
+
+            // Remove the template's internal document title (e.g. "StandardTemplate_v9") so that browsers suggest
+            // the download filename when the certificate is printed or saved as PDF. A title must not be set here:
+            // Chrome/Edge would use it in place of the filename and Firefox would show "<title> - <filename>".
+            // The title is stored in both the document info dictionary and the XMP metadata (dc:title, which
+            // Firefox reads first), so both are removed. Neither call fails if the title is not present.
+            document.Info.Remove("Title");
+            document.Metadata.Remove("dc:title");
 
             document.Save(output);
             return output;
