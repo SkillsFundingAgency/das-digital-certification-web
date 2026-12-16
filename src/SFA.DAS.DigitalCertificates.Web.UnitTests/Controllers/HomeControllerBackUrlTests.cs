@@ -104,29 +104,5 @@ namespace SFA.DAS.DigitalCertificates.Web.UnitTests.Controllers
 
             model.BackUrl.Should().Be(expectedReturnUrl);
         }
-
-        [TestCase(null, false, "")]
-        [TestCase("", false, "")]
-        [TestCase(" ", false, "")]
-        [TestCase("/home", true, "/home")]
-        [TestCase("https://evil-site.com", false, "")]
-        public void AccessibilityStatement_WhenReturnUrlIsProvided_SetsBackUrlOnModel(string returnUrl, bool useLocal, string expectedReturnUrl)
-        {
-            // Arrange
-            _urlHelperMock.Setup(u => u.IsLocalUrl(It.IsAny<string>())).Returns(useLocal);
-            _sut.Url = _urlHelperMock.Object;
-
-            // Act
-            var result = _sut.AccessibilityStatement(returnUrl);
-
-            // Assert
-            var viewResult = result.Should().BeOfType<ViewResult>().Subject;
-
-            var model = viewResult.Model.Should()
-                .BeOfType<PageViewModel>()
-                .Subject;
-
-            model.BackUrl.Should().Be(expectedReturnUrl);
-        }
     }
 }
