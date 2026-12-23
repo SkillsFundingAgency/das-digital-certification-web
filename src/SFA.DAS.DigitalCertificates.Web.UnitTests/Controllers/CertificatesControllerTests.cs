@@ -12,6 +12,8 @@ using SFA.DAS.DigitalCertificates.Web.Models.Certificates;
 using SFA.DAS.DigitalCertificates.Domain.Models;
 using System.Collections.Generic;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
+using SFA.DAS.DigitalCertificates.Web.Extensions;
 using SFA.DAS.DigitalCertificates.Web.Services;
 
 namespace SFA.DAS.DigitalCertificates.Web.UnitTests.Controllers
@@ -436,6 +438,28 @@ namespace SFA.DAS.DigitalCertificates.Web.UnitTests.Controllers
         }
 
         [Test]
+        public async Task CheckAndSubmitPost_RedirectsToCertificate_When_PrintRequestConflicts()
+        {
+            var certId = Guid.NewGuid();
+            _sut.TempData = new TempDataDictionary(new DefaultHttpContext(), Mock.Of<ITempDataProvider>());
+            _certificatesOrchestratorMock.Setup(p => p.CreatePrintRequest(certId)).ReturnsAsync(false);
+
+            var result = await _sut.CheckAndSubmitPost(certId);
+
+            var redirect = result.Should().BeOfType<RedirectToRouteResult>().Subject;
+            redirect.RouteName.Should().Be(CertificatesController.CertificateStandardRouteGet);
+            redirect.RouteValues.Should().ContainKey("certificateId");
+            redirect.RouteValues!["certificateId"].Should().Be(certId);
+
+            _sut.TempData[TempDataDictionaryExtensions.FlashMessageBodyTempDataKey]
+                .Should().Be(CertificatesController.PrintRequestNotAcceptedMessage);
+            _sut.TempData[TempDataDictionaryExtensions.FlashMessageTempDetailKey]
+                .Should().Be(CertificatesController.PrintRequestNotAcceptedDetail);
+            _sut.TempData[TempDataDictionaryExtensions.FlashMessageLevelTempDataKey]
+                .Should().Be(TempDataDictionaryExtensions.FlashMessageLevel.Info.ToString());
+        }
+
+        [Test]
         public async Task CheckAndSubmit_Get_RedirectsToStandard_When_NoModel()
         {
             var certId = Guid.NewGuid();
@@ -453,7 +477,7 @@ namespace SFA.DAS.DigitalCertificates.Web.UnitTests.Controllers
         public async Task CheckAndSubmitPost_RedirectsToPrintRequestConfirmation()
         {
             var certId = Guid.NewGuid();
-            _certificatesOrchestratorMock.Setup(p => p.CreatePrintRequest(certId)).Returns(Task.CompletedTask);
+            _certificatesOrchestratorMock.Setup(p => p.CreatePrintRequest(certId)).ReturnsAsync(true);
 
             var result = await _sut.CheckAndSubmitPost(certId);
 

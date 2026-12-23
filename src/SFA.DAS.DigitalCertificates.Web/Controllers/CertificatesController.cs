@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using SFA.DAS.DigitalCertificates.Domain.Models;
 using SFA.DAS.DigitalCertificates.Web.Authentication;
+using SFA.DAS.DigitalCertificates.Web.Extensions;
 using SFA.DAS.DigitalCertificates.Web.Models.Certificates;
 using SFA.DAS.DigitalCertificates.Web.Orchestrators;
 using SFA.DAS.DigitalCertificates.Web.Services;
@@ -39,6 +40,8 @@ namespace SFA.DAS.DigitalCertificates.Web.Controllers
         #endregion
 
         public const string PdfCertificateCannotBeProduced = "PDF certificate cannot be produced";
+        public const string PrintRequestNotAcceptedMessage = "Your print request could not be completed";
+        public const string PrintRequestNotAcceptedDetail = "A print of this certificate may have already been requested.";
 
         private readonly ICertificatesOrchestrator _certificatesOrchestrator;
         private readonly ISessionService _sessionService;
@@ -152,7 +155,17 @@ namespace SFA.DAS.DigitalCertificates.Web.Controllers
         [Authorize(Policy = nameof(DigitalCertificatesPolicyNames.IsCertificateOwner))]
         public async Task<IActionResult> CheckAndSubmitPost(Guid certificateId)
         {
-            await _certificatesOrchestrator.CreatePrintRequest(certificateId);
+            var accepted = await _certificatesOrchestrator.CreatePrintRequest(certificateId);
+
+            if (!accepted)
+            {
+                TempData.AddFlashMessageWithDetail(
+                    PrintRequestNotAcceptedMessage,
+                    PrintRequestNotAcceptedDetail,
+                    TempDataDictionaryExtensions.FlashMessageLevel.Info);
+
+                return RedirectToRoute(CertificateStandardRouteGet, new { certificateId });
+            }
 
             return RedirectToRoute(PrintRequestConfirmationRouteGet, new { certificateId });
         }

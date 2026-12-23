@@ -1,5 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Net;
+using System.Net.Http;
 using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,6 +12,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 using Moq;
 using NUnit.Framework;
+using RestEase;
 using SFA.DAS.DigitalCertificates.Application.Commands.CreateUserAction;
 using SFA.DAS.DigitalCertificates.Application.Commands.RequestPrintCertificate;
 using SFA.DAS.DigitalCertificates.Application.Queries.GetFrameworkCertificate;
@@ -597,9 +600,10 @@ namespace SFA.DAS.DigitalCertificates.Web.UnitTests.Orchestrators.CertificatesOr
                 .Returns(Task.CompletedTask);
 
             // Act
-            await _sut.CreatePrintRequest(certificateId);
+            var result = await _sut.CreatePrintRequest(certificateId);
 
             // Assert
+            result.Should().BeTrue();
             _mediatorMock.Verify(m => m.Send(It.IsAny<CreatePrintRequestCommand>(), It.IsAny<CancellationToken>()), Times.Once);
 
             sentCommand.Should().NotBeNull();
@@ -611,6 +615,59 @@ namespace SFA.DAS.DigitalCertificates.Web.UnitTests.Orchestrators.CertificatesOr
             sentCommand.Request.Address.ContactPostCode.Should().Be(deliveryAddress.Postcode);
             sentCommand.Request.Email.EmailAddress.Should().Be("user@ex.com");
             sentCommand.Request.Email.UserName.Should().Be("Test User");
+        }
+
+        [Test]
+        public async Task CreatePrintRequest_ReturnsFalse_And_LogsInformation_When_PrintRequestConflicts()
+        {
+            // Arrange
+            var certificateId = Guid.NewGuid();
+            _sessionMock.Setup(s => s.GetDeliveryAddressAsync()).ReturnsAsync(new CheckAndSubmitViewModel());
+            SetupUserClaims(email: "user@ex.com", displayName: "Test User");
+
+            _mediatorMock
+                .Setup(m => m.Send(It.IsAny<CreatePrintRequestCommand>(), It.IsAny<CancellationToken>()))
+                .ThrowsAsync(CreateApiException(HttpStatusCode.Conflict));
+
+            // Act
+            var result = await _sut.CreatePrintRequest(certificateId);
+
+            // Assert
+            result.Should().BeFalse();
+            _loggerMock.Verify(l => l.Log(
+                LogLevel.Information,
+                It.IsAny<EventId>(),
+                It.Is<It.IsAnyType>((v, _) => v.ToString()!.Contains(certificateId.ToString())),
+                It.IsAny<Exception?>(),
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+                Times.Once);
+        }
+
+        [TestCase(HttpStatusCode.BadRequest)]
+        [TestCase(HttpStatusCode.InternalServerError)]
+        public async Task CreatePrintRequest_Rethrows_When_ApiException_Is_Not_Conflict(HttpStatusCode statusCode)
+        {
+            // Arrange
+            var certificateId = Guid.NewGuid();
+            _sessionMock.Setup(s => s.GetDeliveryAddressAsync()).ReturnsAsync(new CheckAndSubmitViewModel());
+            SetupUserClaims(email: "user@ex.com", displayName: "Test User");
+
+            _mediatorMock
+                .Setup(m => m.Send(It.IsAny<CreatePrintRequestCommand>(), It.IsAny<CancellationToken>()))
+                .ThrowsAsync(CreateApiException(statusCode));
+
+            // Act
+            Func<Task> act = () => _sut.CreatePrintRequest(certificateId);
+
+            // Assert
+            (await act.Should().ThrowAsync<ApiException>()).Which.StatusCode.Should().Be(statusCode);
+        }
+
+        private static ApiException CreateApiException(HttpStatusCode statusCode)
+        {
+            var request = new HttpRequestMessage(HttpMethod.Post, "http://localhost/certificates/print-request");
+            var response = new HttpResponseMessage(statusCode) { RequestMessage = request };
+            return new ApiException(request, response, string.Empty);
         }
 
         [Test]

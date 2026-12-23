@@ -4,6 +4,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Threading.Tasks;
 using Aspose.Pdf;
 using Aspose.Pdf.Forms;
@@ -12,6 +13,7 @@ using MediatR;
 using Microsoft.AspNetCore.Http;
 using SFA.DAS.DigitalCertificates.Application.Commands.CreateUserAction;
 using Microsoft.Extensions.Logging;
+using RestEase;
 using SFA.DAS.DigitalCertificates.Application.Commands.RequestPrintCertificate;
 using SFA.DAS.DigitalCertificates.Application.Queries.GetFrameworkCertificate;
 using SFA.DAS.DigitalCertificates.Application.Queries.GetLocations;
@@ -561,7 +563,7 @@ namespace SFA.DAS.DigitalCertificates.Web.Orchestrators
             return true;
         }
 
-        public async Task CreatePrintRequest(Guid certificateId)
+        public async Task<bool> CreatePrintRequest(Guid certificateId)
         {
             string email = GetUserEmail();
             string userName = GetUserDisplayName();
@@ -591,11 +593,21 @@ namespace SFA.DAS.DigitalCertificates.Web.Orchestrators
                 }
             };
 
-            await Mediator.Send(new CreatePrintRequestCommand
+            try
             {
-                CertificateId = certificateId,
-                Request = req
-            });
+                await Mediator.Send(new CreatePrintRequestCommand
+                {
+                    CertificateId = certificateId,
+                    Request = req
+                });
+
+                return true;
+            }
+            catch (ApiException ex) when (ex.StatusCode == HttpStatusCode.Conflict)
+            {
+                _logger.LogInformation("Print request for certificate {CertificateId} was rejected because the certificate is no longer eligible for a first print", certificateId);
+                return false;
+            }
         }
 
         public async Task<PrintRequestConfirmationViewModel> GetPrintRequestConfirmationViewModel(Guid certificateId)
